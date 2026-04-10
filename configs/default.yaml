@@ -1,0 +1,27 @@
+# Default training configuration
+seed: 42
+use_healthy: true
+backbone: efficientnet_v2_s
+img_size: 448
+batch_size: 32
+epochs: 50
+learning_rate: 3e-4
+weight_decay: 0.05
+warmup_epochs: 5
+loss: focal  # options: focal, ce
+label_smoothing: 0.1
+mixup: 0.2
+cutmix: 0.2
+num_workers: auto
+save_dir: outputs
+figures_dir: outputs/figures
+splits_dir: data
+kfold: 0  # 0 to disable, or number of folds (e.g., 5)
+accepted_exts: [".jpg", ".jpeg", ".png", ".bmp", ".webp"]
+roc_pr_points: 200
+amp: true
+grad_clip_norm: 1.0
+scheduler:
+  type: cosine
+  t_max: 50
+  min_lr: 1e-6

@@ -1,0 +1,91 @@
+啟動指南（Windows / PowerShell）
+
+0) 直接啟動訓練（零參數）
+- 在專案根目錄執行：
+  python training.py
+- 默認值（可用環境變數覆寫）：
+  - data_root：.\100-作物病蟲害模組開發徵求計畫-柑橘病蟲害影像資料集
+  - num_workers：0（Windows 建議）
+  - epochs：40
+  - amp：true
+  - batch_size：16（EfficientNetV2-S + 448 在多數 GPU 較穩）
+  - img_size：448
+  - backbone：efficientnet_v2_s
+  - use_healthy：true
+- 快速覆寫默認（只對本次終端會話生效）：
+  - 調整批次：
+    $env:BATCH_SIZE='32'; python training.py
+  - 指定資料路徑：
+    $env:DATA_ROOT='C:\\你的資料路徑'; python training.py
+  - 切換骨幹：
+    $env:BACKBONE='resnet50'; python training.py
+  - 禁用健康類別：
+    $env:USE_HEALTHY='false'; python training.py
+  - 指定訓練輪數：
+    $env:EPOCHS='50'; python training.py
+  - 關閉 AMP：
+    $env:AMP='false'; python training.py
+  - 指定 GPU（若需）：
+    $env:CUDA_VISIBLE_DEVICES='0'; python training.py
+
+1) 啟用虛擬環境
+- 從專案根目錄執行：
+  .\.venv\Scripts\Activate.ps1
+- 若不方便啟用 venv，也可直接用 venv 內的 Python：
+  .\.venv\Scripts\python.exe --version
+
+2) 安裝依賴
+- 安裝套件：
+  pip install -r requirements.txt
+
+3) 進階：使用 train.py 參數化訓練（GPU 或 CPU）
+- 建議在 Windows 使用 --num-workers 0，避免 DataLoader 的多進程匯入衝突。
+- GPU（指定第 0 張卡）：
+  $env:CUDA_VISIBLE_DEVICES='0'; python train.py --data-root ".\\100-作物病蟲害模組開發徵求計畫-柑橘病蟲害影像資料集" --num-workers 0 --epochs 40 --amp true
+- CPU（不使用 GPU）：
+  python train.py --data-root ".\\100-作物病蟲害模組開發徵求計畫-柑橘病蟲害影像資料集" --num-workers 0 --epochs 40 --amp false
+- 可調整常用參數：
+  --batch-size 32  --img-size 448  --backbone efficientnet_v2_s  --use-healthy true
+
+4) 監控 GPU 使用
+- 即時監控：
+  nvidia-smi -l 1
+- 查看計算程序列表：
+  nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
+
+5) 訓練輸出位置
+- 權重：outputs\best.ckpt、outputs\last.ckpt
+- 測試預測：outputs\test_predictions.csv
+- 圖表：outputs\figures\learning_curves.png、confusion_matrix.png、roc_curves.png、pr_curves.png、gradcam_correct.png、gradcam_incorrect.png
+
+6) 單張或整資料夾推論
+- 單張：
+  python infer.py --ckpt outputs\best.ckpt --image "<圖片路徑>" --img-size 448 --tta false
+- 整個資料夾：
+  python infer.py --ckpt outputs\best.ckpt --dir "<資料夾路徑>" --img-size 448 --tta false
+- 自訂標籤檔（如需）：
+  --label-map data\label_map.json
+- 輸出結果 JSON（預設）：
+  inference_examples\results.json
+
+7) 快速測試（選用）
+- 進行簡單測試：
+  python -m pytest -q
+
+備註
+- 若路徑含空格或中文，請使用雙引號包住參數值（已在範例指令中示範）。
+- 本專案使用 torch.amp（autocast/GradScaler），不會出現舊版 AMP 的 FutureWarning。
+- Windows 上若要提升資料載入速度，可在確認穩定後，嘗試 --num-workers 2 或 4。
+- 若使用 training.py，默認值可透過環境變數覆寫；若長期要變更，可直接編輯 training.py 頂部的默認設定。
+
+8) 批次 OvA 訓練（One-vs-All）
+- 最簡（已啟用虛擬環境時）：
+  python .\train_ova.py
+- 推薦（5 折交叉驗證，40 輪，AMP 開）：
+  python .\train_ova.py --kfold 5 --epochs 40 --amp true --num-workers 0 --seed 42
+- 最可靠（直接使用 venv 內的 Python）：
+  .\.venv\Scripts\python.exe .\train_ova.py --kfold 5 --epochs 40 --amp true --num-workers 0 --seed 42
+- 快速驗證（2 折、1 輪，AMP 關）：
+  python .\train_ova.py --kfold 2 --epochs 1 --amp false --num-workers 0 --seed 42
+- 輸出：
+  每類別各自輸出於 outputs\ova\<標籤>\fold_1\...、fold_2\...、...；平均指標彙整於 metrics_cv_summary.json
